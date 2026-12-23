@@ -91,21 +91,27 @@ def compare_page(db, choices: dict[str, tuple[str, str]]) -> None:
     chart_data = ordered.head(10).copy()
     chart_data['label'] = chart_data.apply(lambda r: f'{r.area} ({r.code})' if (frame['area'] == r.area).sum() > 1 else r.area, axis=1)
     chart = (alt.Chart(chart_data).mark_bar(cornerRadiusEnd=3).encode(
-        y=alt.Y('label:N', sort=chart_data['label'].tolist(), title=None),
+        y=alt.Y('label:N', sort=chart_data['label'].tolist(), title=None, axis=alt.Axis(labelLimit=210)),
         x=alt.X(f'{field}:Q', title=metric, axis=alt.Axis(tickCount=7, format=',.0f' if field == 'mean_kwh' else '.1f')),
         color=alt.value(PALETTE[0]),
         tooltip=[alt.Tooltip('area:N', title='Authority'), alt.Tooltip('region:N', title='Region'),
-                 alt.Tooltip(f'{field}:Q', title=metric, format=',.1f')],
+                 alt.Tooltip('baseline_mean_kwh:Q', title=f'{baseline} mean kWh/meter', format=',.1f'),
+                 alt.Tooltip('mean_kwh:Q', title=f'{year} mean kWh/meter', format=',.1f'),
+                 alt.Tooltip('change_pct:Q', title='Change (%)', format='+.1f')],
     ).properties(height=max(150, 28 * len(chart_data))))
-    st.subheader(f'{direction.lower().capitalize()} · {year} · {region}')
+    period = f'{baseline} to {year}' if field == 'change_pct' else str(year)
+    st.subheader(f'{direction.lower().capitalize()} · {period} · {region}')
     st.altair_chart(chart, width='stretch')
     st.caption(f'{len(frame)} authorities in this slice. Change compares the same area code in {baseline} and {year}; it is not a causal estimate.')
     st.dataframe(format_table(ordered, {'area': 'Local authority', 'region': 'Region',
-                                       'mean_kwh': 'Mean kWh/meter', 'median_kwh': 'Median kWh/meter',
+                                       'baseline_mean_kwh': f'{baseline} mean kWh/meter',
+                                       'mean_kwh': f'{year} mean kWh/meter',
+                                       'median_kwh': f'{year} median kWh/meter',
                                        'change_kwh': 'Change (kWh/meter)', 'change_pct': 'Change (%)',
                                        'domestic_gwh': 'Domestic GWh', 'non_domestic_gwh': 'Non-domestic GWh'}),
                  hide_index=True, width='stretch')
-    download(ordered, f'electricity-comparison-{year}-vs-{baseline}.csv')
+    region_slug = region.lower().replace(' ', '-')
+    download(ordered, f'electricity-{region_slug}-{year}-vs-{baseline}.csv')
 
 
 def about_page() -> None:
