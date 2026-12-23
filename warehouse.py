@@ -86,6 +86,7 @@ def compare(db: sqlite3.Connection, year: int, base: int, region: str | None = N
     cur = db.execute('''
         SELECT e.code, e.area, e.region, e.year, e.mean_kwh, e.median_kwh,
                e.domestic_meters, e.domestic_gwh, e.non_domestic_gwh, e.total_gwh,
+               b.year AS baseline_year, b.mean_kwh AS baseline_mean_kwh,
                e.mean_kwh - b.mean_kwh AS change_kwh,
                100 * (e.mean_kwh - b.mean_kwh) / NULLIF(b.mean_kwh, 0) AS change_pct
         FROM energy e JOIN readings b ON b.code = e.code AND b.year = ?
