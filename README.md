@@ -20,7 +20,7 @@ python -m streamlit run app.py --server.address 127.0.0.1
 Open the local address printed in the terminal (normally `http://127.0.0.1:8501`).
 
 1. **Area trends:** pick a council and time span. Compare annual mean domestic kWh per meter to Great Britain and view domestic vs non-domestic consumption in GWh.
-2. **Compare areas:** choose a region, year and baseline. Rank by mean kWh per domestic meter or by percentage change from baseline. Export all filtered rows, not only the bars shown.
+2. **Compare areas:** choose a region, year and baseline. Rank by mean kWh per domestic meter or by percentage change from baseline. The table and chart tooltips show both starting and ending domestic means. Export all filtered rows, not only the bars shown. Each comparison CSV row includes `baseline_year`, `baseline_mean_kwh` and `year`, so the change can still be traced after the file is shared or renamed.
 3. **Data & methods:** see the source, units and interpretation limits.
 
 ## The data pipeline
@@ -75,3 +75,5 @@ python -m pytest -q
 Contains public sector information from the UK Department for Energy Security and Net Zero (DESNZ), [Regional and local authority electricity consumption statistics](https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics), 2025 tables released 17 December 2026, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). The snapshot is a subset and formatting conversion of the [local authority CSV](https://assets.publishing.service.gov.uk/media/6b21661a151adcdc01d0c834/elec_LA_stacked_2005-2025.csv) and the official benchmark in the [regional CSV](https://assets.publishing.service.gov.uk/media/6b216604e5a4867a05ed26a6/elec_region_stacked_2005-2025.csv).
 
 The code, documentation and checks were produced with an AI assistant and verified by the assistant on 18 December 2026 on Linux (Python 3.10.12, Streamlit 1.65.0). The Mac instructions were not tested on a Mac. For a walkthrough, trace one Luton row from the source into SQLite and explain why the Great Britain benchmark isn't an average of councils.
+
+On 23 December 2026 the assistant checked the comparison update with 15 tests and a Chromium export check on Linux (Python 3.10.12).
