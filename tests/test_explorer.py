@@ -39,6 +39,8 @@ def test_rank_and_change_use_authority_codes_and_not_gb(db):
     assert rows[0]['area'] == 'Isles of Scilly'
     assert rows[-1]['area'] == 'South Tyneside'
     luton = next(r for r in rows if r['code'] == LUTON)
+    assert luton['baseline_year'] == 2015 and luton['year'] == 2025
+    assert luton['baseline_mean_kwh'] == pytest.approx(3808.119128)
     assert luton['change_pct'] == pytest.approx(100 * (3301.493424 - 3808.119128) / 3808.119128)
     assert luton['total_gwh'] == pytest.approx(luton['domestic_gwh'] + luton['non_domestic_gwh'])
 
@@ -121,6 +123,12 @@ def test_dashboard_defaults_and_filters():
     app.selectbox[2].set_value('Scotland').run()
     assert not app.exception
     assert len(app.dataframe[0].value) == 32
+    app.selectbox[1].set_value(2024).run()
+    assert not app.exception
+    assert {'2024 mean kWh/meter', '2025 mean kWh/meter'} <= set(app.dataframe[0].value.columns)
+    app.radio[1].set_value('Change from baseline (%)').run()
+    assert not app.exception
+    assert any('2024 to 2025' in h.value for h in app.subheader)
     app.radio[0].set_value('Data & methods').run()
     assert not app.exception
     assert 'What the data can tell you' in app.subheader[0].value
