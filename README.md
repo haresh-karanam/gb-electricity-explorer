@@ -21,7 +21,8 @@ Open the local address printed in the terminal (normally `http://127.0.0.1:8501`
 
 1. **Area trends:** pick a council and time span. Compare annual mean domestic kWh per meter to Great Britain and view domestic vs non-domestic consumption in GWh.
 2. **Compare areas:** choose a region, year and baseline. Rank by mean kWh per domestic meter or by percentage change from baseline. The table and chart tooltips show both starting and ending domestic means. Export all filtered rows, not only the bars shown. Each comparison CSV row includes `baseline_year`, `baseline_mean_kwh` and `year`, so the change can still be traced after the file is shared or renamed.
-3. **Data & methods:** see the source, units and interpretation limits.
+3. **What drove the change:** split the change in domestic consumption between the number of meters and use per meter, per authority, with the two parts adding up to the observed change. Export the table as CSV.
+4. **Data & methods:** see the source, units and interpretation limits.
 
 ## The data pipeline
 
@@ -63,6 +64,28 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
+## What moved domestic electricity use
+
+Total domestic consumption is meters × use per meter. Between 2015 and 2025 both moved, so a fall in one council can be fewer meters, lower use per meter, or a mix of the two. The **What drove the change** view, and `decomposition.py` on the command line, split the change into those two parts:
+
+```bash
+python decomposition.py 2025 2015 --out drivers.csv     # end year, baseline year
+```
+
+It uses the midpoint (symmetric) split, so the parts add up exactly to the change and swapping the baseline gives the same answer with the opposite sign. It is descriptive: a meter effect is not a policy outcome and neither part is a causal estimate.
+
+Across the 350 authorities, 2015 to 2025:
+
+| Measure | Change |
+|---|---:|
+| Domestic consumption | −10,336 GWh |
+| Of which: the number of domestic meters | +7,464 GWh |
+| Of which: use per meter | −17,800 GWh |
+
+The national fall is entirely lower use per meter; the growing number of domestic meters worked the other way. Luton is the same story at council level: −23.7 GWh in total, of which +16.3 GWh from 6.0% more domestic meters and −40.0 GWh from lower use per meter. A single recent year behaves differently: 2023 to 2024 was +1,152 GWh across the same authorities, 819 GWh of it from use per meter and 333 GWh from meters.
+
+The test suite checks the identity holds, that the split is symmetric, that a meter-only change leaves no intensity part, and the real 2015→2025 totals above.
+
 ## Interpretation
 
 - This is metered electricity, not electricity generated, all household energy, electricity bills or carbon emissions. Household and meter counts are not interchangeable.
@@ -76,4 +99,4 @@ Contains public sector information from the UK Department for Energy Security an
 
 The code, documentation and checks were produced with an AI assistant and verified by the assistant on 18 December 2026 on Linux (Python 3.10.12, Streamlit 1.65.0). The Mac instructions were not tested on a Mac. For a walkthrough, trace one Luton row from the source into SQLite and explain why the Great Britain benchmark isn't an average of councils.
 
-On 23 December 2026 the assistant checked the comparison update with 15 tests and a Chromium export check on Linux (Python 3.10.12).
+On 23 December 2026 the assistant checked the comparison update with 15 tests and a Chromium export check on Linux (Python 3.10.12). On 30 December 2026 the assistant added the meters-versus-use split and checked it with 23 tests and the rendered dashboard page on the same setup.
