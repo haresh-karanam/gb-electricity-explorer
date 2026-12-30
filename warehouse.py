@@ -95,6 +95,18 @@ def compare(db: sqlite3.Connection, year: int, base: int, region: str | None = N
     return _dicts(cur)
 
 
+def driver(db: sqlite3.Connection, year: int, base: int, region: str | None = None) -> list[dict]:
+    """Meters and consumption for the same area code in two years."""
+    cur = db.execute('''
+        SELECT e.code, e.area, e.region,
+               b.domestic_meters AS meters_base, b.domestic_gwh AS gwh_base,
+               e.domestic_meters AS meters_end, e.domestic_gwh AS gwh_end
+        FROM energy e JOIN readings b ON b.code = e.code AND b.year = ?
+        WHERE e.year = ? AND e.code != ? AND (? IS NULL OR e.region = ?)
+        ORDER BY e.area, e.code''', (base, year, GB, region, region))
+    return _dicts(cur)
+
+
 def _dicts(cur: sqlite3.Cursor) -> list[dict]:
     keys = tuple(c[0] for c in cur.description)
     return [dict(zip(keys, row)) for row in cur]
