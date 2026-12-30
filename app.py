@@ -7,8 +7,9 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+import decomposition
 from ingest import GB, LA_COUNT, PUBLICATION, YEARS
-from warehouse import compare, memory_db, trend
+from warehouse import compare, driver, memory_db, trend
 
 PALETTE = ['#126a83', '#b35b15']
 
@@ -114,6 +115,52 @@ def compare_page(db, choices: dict[str, tuple[str, str]]) -> None:
     download(ordered, f'electricity-{region_slug}-{year}-vs-{baseline}.csv')
 
 
+def driver_page(db, choices: dict[str, tuple[str, str]]) -> None:
+    a, b = st.columns(2)
+    year = a.selectbox('End year', YEARS[1:], index=len(YEARS) - 2)
+    baseline = b.selectbox('Baseline year', [y for y in YEARS if y < year], index=0)
+    region = st.selectbox('Region or nation', ['All Great Britain', *sorted({r for _, r in choices.values()})])
+    rows = decomposition.build(driver(db, year, baseline, None if region == 'All Great Britain' else region))
+    if not rows:
+        st.info('No authorities in this slice.')
+        return
+    summary = decomposition.totals(rows)
+    st.subheader(f'What moved domestic electricity use, {baseline} to {year} · {region}')
+    st.write('Total domestic consumption is meters × use per meter. This splits the change in GWh into those two parts, '
+             'so a fall from fewer meters is not read as lower use per meter.')
+    left, right, last = st.columns(3)
+    left.metric('Change in domestic GWh', f'{summary["change_gwh"]:,.0f}')
+    right.metric('From the number of meters', f'{summary["meters_effect_gwh"]:,.0f}')
+    last.metric('From use per meter', f'{summary["intensity_effect_gwh"]:,.0f}')
+    frame = pd.DataFrame(rows)
+    direction = st.radio('Show', ('Biggest falls in use per meter', 'Biggest rises in use per meter'), horizontal=True)
+    ordered = frame.sort_values(['intensity_effect_gwh', 'area'], ascending=[direction.startswith('Biggest falls'), True])
+    chart_data = ordered.head(10).copy()
+    chart = alt.Chart(chart_data).mark_bar(cornerRadiusEnd=3).encode(
+        y=alt.Y('area:N', sort=chart_data['area'].tolist(), title=None, axis=alt.Axis(labelLimit=210)),
+        x=alt.X('intensity_effect_gwh:Q', title='GWh from use per meter',
+                axis=alt.Axis(tickCount=7, format=',.0f')),
+        color=alt.value(PALETTE[0]),
+        tooltip=[alt.Tooltip('area:N', title='Authority'), alt.Tooltip('region:N', title='Region'),
+                 alt.Tooltip('change_gwh:Q', title='Total change (GWh)', format=',.1f'),
+                 alt.Tooltip('meters_effect_gwh:Q', title='From meters (GWh)', format=',.1f'),
+                 alt.Tooltip('intensity_effect_gwh:Q', title='From use per meter (GWh)', format=',.1f'),
+                 alt.Tooltip('meters_change_pct:Q', title='Meters change (%)', format='+.1f')],
+    ).properties(height=max(150, 28 * len(chart_data)))
+    st.altair_chart(chart, width='stretch')
+    st.caption('The two parts add up to the change for each authority. A meter effect is not a policy outcome, and neither part is a causal estimate.')
+    st.dataframe(format_table(ordered, {'area': 'Local authority', 'region': 'Region',
+                                       'main_driver': 'Bigger driver',
+                                       'change_gwh': 'Change (GWh)',
+                                       'meters_effect_gwh': 'From meters (GWh)',
+                                       'intensity_effect_gwh': 'From use per meter (GWh)',
+                                       'meters_change_pct': 'Meters change (%)',
+                                       'rate_base_kwh': f'{baseline} kWh/meter',
+                                       'rate_end_kwh': f'{year} kWh/meter'}),
+                 hide_index=True, width='stretch')
+    download(ordered[list(decomposition.FIELDS)], f'electricity-drivers-{year}-vs-{baseline}.csv')
+
+
 def about_page() -> None:
     st.subheader('What the data can tell you')
     st.markdown(f'''
@@ -130,7 +177,7 @@ st.set_page_config(page_title='GB Electricity Explorer', page_icon='⚡', layout
 st.caption('DESNZ OPEN DATA  /  2015–2025')
 st.title('Great Britain Electricity Explorer')
 st.write('Explore how metered electricity use has changed across local authorities in England, Scotland and Wales.')
-mode = st.radio('Explore', ('Area trends', 'Compare areas', 'Data & methods'), horizontal=True)
+mode = st.radio('Explore', ('Area trends', 'Compare areas', 'What drove the change', 'Data & methods'), horizontal=True)
 if mode == 'Data & methods':
     about_page()
 else:
@@ -139,5 +186,7 @@ else:
             'SELECT code, area, region FROM areas WHERE code != ? ORDER BY area, code', (GB,))}
         if mode == 'Area trends':
             area_page(db, choices)
-        else:
+        elif mode == 'Compare areas':
             compare_page(db, choices)
+        else:
+            driver_page(db, choices)
